@@ -1,0 +1,16 @@
+# End-to-end test overrides: images loaded into kind, a slow provider and a small prefetch so
+# a backlog builds up and KEDA has to add workers.
+image:
+  repository: dispatch-engine
+  tag: e2e
+  pullPolicy: Never
+config:
+  workerPrefetch: 10
+fakeProvider:
+  latencyMs: 100
+worker:
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 4
+    messagesPerReplica: 1000
