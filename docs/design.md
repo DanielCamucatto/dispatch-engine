@@ -10,7 +10,7 @@ Accept a campaign (one content, many recipients) over HTTP and deliver one messa
 2. **No duplicates.** Retried HTTP requests, queue redeliveries and worker crashes do not make a provider send the same message twice.
 3. **Providers are protected** (phase 2): per-provider rate limit, retry with backoff, circuit breaker and failover.
 
-Exactly-once *delivery* over a network is impossible. The system gets **effectively-once** by combining at-least-once transport with idempotent steps at every hop (see "Duplicate protection").
+Exactly-once _delivery_ over a network is impossible. The system gets **effectively-once** by combining at-least-once transport with idempotent steps at every hop (see "Duplicate protection").
 
 ## Components
 
@@ -29,13 +29,13 @@ client ──HTTP──▶ api ──one transaction──▶ Postgres (campaign
                                    updates message status in Postgres
 ```
 
-| Component | Responsibility | State it owns |
-| --- | --- | --- |
-| `apps/api` | Validates campaigns, enforces idempotency keys, fans out messages, serves status | none in memory |
-| `apps/relay` | Moves outbox rows to RabbitMQ, in batches, with publisher confirms | `outbox.published_at` |
-| `apps/worker` | Consumes a channel queue, claims the message, calls the provider, records the result | `messages.status` after `queued` |
-| `apps/fake-provider` | Stands in for real providers: latency, error rate and idempotent sends | in-memory send log |
-| `packages/domain` | Types, message states and queue contracts shared by all apps | none |
+| Component            | Responsibility                                                                       | State it owns                    |
+| -------------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
+| `apps/api`           | Validates campaigns, enforces idempotency keys, fans out messages, serves status     | none in memory                   |
+| `apps/relay`         | Moves outbox rows to RabbitMQ, in batches, with publisher confirms                   | `outbox.published_at`            |
+| `apps/worker`        | Consumes a channel queue, claims the message, calls the provider, records the result | `messages.status` after `queued` |
+| `apps/fake-provider` | Stands in for real providers: latency, error rate and idempotent sends               | in-memory send log               |
+| `packages/domain`    | Types, message states and queue contracts shared by all apps                         | none                             |
 
 ## Message lifecycle
 
@@ -105,13 +105,13 @@ The body carries only ids. The worker reads the payload from Postgres, so the qu
 
 ## Duplicate protection, hop by hop
 
-| Hop | What can repeat | Protection |
-| --- | --- | --- |
-| client → api | network retry of `POST /campaigns` | `Idempotency-Key` row inserted in the same transaction as the campaign |
-| api → relay | — | the outbox row is written in the same transaction as the message |
-| relay → RabbitMQ | relay dies after publishing, before marking the row | at-least-once; consumers are idempotent |
-| RabbitMQ → worker | redelivery after a crash or a missing ack | conditional claim + terminal states |
-| worker → provider | worker dies after the provider accepted, before recording `sent` | the provider call carries `Idempotency-Key = messageId` |
+| Hop               | What can repeat                                                  | Protection                                                             |
+| ----------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| client → api      | network retry of `POST /campaigns`                               | `Idempotency-Key` row inserted in the same transaction as the campaign |
+| api → relay       | —                                                                | the outbox row is written in the same transaction as the message       |
+| relay → RabbitMQ  | relay dies after publishing, before marking the row              | at-least-once; consumers are idempotent                                |
+| RabbitMQ → worker | redelivery after a crash or a missing ack                        | conditional claim + terminal states                                    |
+| worker → provider | worker dies after the provider accepted, before recording `sent` | the provider call carries `Idempotency-Key = messageId`                |
 
 ## Failure handling (phase 1 scope)
 

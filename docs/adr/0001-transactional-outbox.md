@@ -9,11 +9,11 @@ The API must store a campaign and its messages in Postgres and get each message 
 
 ## Options
 
-| Option | Lost or phantom messages | Extra infrastructure | Latency |
-| --- | --- | --- | --- |
-| Dual write (save, then publish) | possible on crash | none | lowest |
-| **Transactional outbox + polling relay** | none: one transaction | none | poll interval (~100 ms) |
-| Change data capture (Debezium on the WAL) | none | Kafka Connect + Debezium | low |
+| Option                                    | Lost or phantom messages | Extra infrastructure     | Latency                 |
+| ----------------------------------------- | ------------------------ | ------------------------ | ----------------------- |
+| Dual write (save, then publish)           | possible on crash        | none                     | lowest                  |
+| **Transactional outbox + polling relay**  | none: one transaction    | none                     | poll interval (~100 ms) |
+| Change data capture (Debezium on the WAL) | none                     | Kafka Connect + Debezium | low                     |
 
 ## Decision
 

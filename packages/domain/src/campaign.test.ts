@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCampaignSchema, MAX_RECIPIENTS_PER_CAMPAIGN, renderTemplate } from './campaign.js';
+import { createCampaignSchema, MAX_RECIPIENTS_PER_CAMPAIGN, renderContent, renderTemplate } from './campaign.js';
 
 const sms = {
   name: 'Launch',
@@ -52,5 +52,31 @@ describe('createCampaignSchema', () => {
 describe('renderTemplate', () => {
   it('fills known placeholders and keeps unknown ones', () => {
     expect(renderTemplate('Hi {{ name }}, code {{code}}', { name: 'Ana' })).toBe('Hi Ana, code {{code}}');
+  });
+});
+
+describe('renderContent', () => {
+  it('renders every text field of the channel', () => {
+    const email = createCampaignSchema.parse({
+      name: 'n',
+      channel: 'email',
+      content: { subject: 'Hi {{name}}', body: 'Dear {{name}}' },
+      recipients: [{ to: 'ana@example.com' }],
+    });
+    expect(renderContent(email, { name: 'Ana' })).toEqual({ subject: 'Hi Ana', body: 'Dear Ana' });
+  });
+
+  it('passes WhatsApp variables through for the provider template', () => {
+    const wa = createCampaignSchema.parse({
+      name: 'n',
+      channel: 'whatsapp',
+      content: { template: 'promo', language: 'pt_BR' },
+      recipients: [{ to: '+5511999990001' }],
+    });
+    expect(renderContent(wa, { name: 'Ana' })).toEqual({
+      template: 'promo',
+      language: 'pt_BR',
+      variables: '{"name":"Ana"}',
+    });
   });
 });

@@ -9,11 +9,11 @@ Messages need per-channel work queues, per-message acknowledgement, delayed retr
 
 ## Options
 
-| Option | Per-message ack and redelivery | Retry and DLQ | Operational cost |
-| --- | --- | --- | --- |
-| **RabbitMQ** | native | dead-letter exchanges + TTL queues | one container |
-| Kafka | offset per partition: one slow message blocks the partition | built by hand (retry topics) | brokers + KRaft, partition planning |
-| Postgres as the queue (`SKIP LOCKED`) | native via row locks | built by hand | none extra, but load stays on the main database |
+| Option                                | Per-message ack and redelivery                              | Retry and DLQ                      | Operational cost                                |
+| ------------------------------------- | ----------------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
+| **RabbitMQ**                          | native                                                      | dead-letter exchanges + TTL queues | one container                                   |
+| Kafka                                 | offset per partition: one slow message blocks the partition | built by hand (retry topics)       | brokers + KRaft, partition planning             |
+| Postgres as the queue (`SKIP LOCKED`) | native via row locks                                        | built by hand                      | none extra, but load stays on the main database |
 
 ## Decision
 

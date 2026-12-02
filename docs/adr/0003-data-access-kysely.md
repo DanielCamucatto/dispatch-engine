@@ -9,11 +9,11 @@ The core of the system is a few precise SQL statements: a batch insert for the f
 
 ## Options
 
-| Option | `SKIP LOCKED`, conditional claims | Type safety | Hidden behaviour |
-| --- | --- | --- | --- |
-| Prisma | raw SQL only | strong for CRUD, none in raw SQL | query engine, generated client |
-| TypeORM | query builder or raw SQL | weak (decorators, `any` in places) | lazy relations, implicit transactions |
-| **Kysely** | first-class (`forUpdate().skipLocked()`) | strong, including raw `sql` templates | none: it is a query builder |
+| Option     | `SKIP LOCKED`, conditional claims        | Type safety                           | Hidden behaviour                      |
+| ---------- | ---------------------------------------- | ------------------------------------- | ------------------------------------- |
+| Prisma     | raw SQL only                             | strong for CRUD, none in raw SQL      | query engine, generated client        |
+| TypeORM    | query builder or raw SQL                 | weak (decorators, `any` in places)    | lazy relations, implicit transactions |
+| **Kysely** | first-class (`forUpdate().skipLocked()`) | strong, including raw `sql` templates | none: it is a query builder           |
 
 ## Decision
 

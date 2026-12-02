@@ -9,11 +9,11 @@ Four apps share one domain package. We need shared types, one install and one te
 
 ## Options
 
-| Option | Fits the size | Extra concepts | Caching |
-| --- | --- | --- | --- |
-| **pnpm workspaces** | yes | none | none |
-| pnpm + Turborepo | yes | pipeline config | local and remote |
-| Nx | oversized | project graph, executors, generators | local and remote |
+| Option              | Fits the size | Extra concepts                       | Caching          |
+| ------------------- | ------------- | ------------------------------------ | ---------------- |
+| **pnpm workspaces** | yes           | none                                 | none             |
+| pnpm + Turborepo    | yes           | pipeline config                      | local and remote |
+| Nx                  | oversized     | project graph, executors, generators | local and remote |
 
 ## Decision
 

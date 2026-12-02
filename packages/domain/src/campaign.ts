@@ -38,3 +38,24 @@ export type CreateCampaign = z.infer<typeof createCampaignSchema>;
 export function renderTemplate(template: string, variables: Record<string, string> = {}): string {
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, key: string) => variables[key] ?? match);
 }
+
+/**
+ * Content stored on each message and sent to the provider: placeholders already filled.
+ * WhatsApp templates are rendered by the provider, so their variables travel as a JSON string.
+ */
+export function renderContent(
+  campaign: CreateCampaign,
+  variables: Record<string, string> = {},
+): Record<string, string> {
+  switch (campaign.channel) {
+    case 'sms':
+      return { text: renderTemplate(campaign.content.text, variables) };
+    case 'email':
+      return {
+        subject: renderTemplate(campaign.content.subject, variables),
+        body: renderTemplate(campaign.content.body, variables),
+      };
+    case 'whatsapp':
+      return { ...campaign.content, variables: JSON.stringify(variables) };
+  }
+}
