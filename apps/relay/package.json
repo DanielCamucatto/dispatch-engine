@@ -1,0 +1,26 @@
+{
+  "name": "@dispatch/relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "tsx watch --conditions=development src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@dispatch/db": "workspace:*",
+    "@dispatch/domain": "workspace:*",
+    "@dispatch/messaging": "workspace:*",
+    "amqplib": "^2.4.3",
+    "kysely": "^0.29.9",
+    "pino": "^9.14.0",
+    "zod": "^4.6.7"
+  }
+}
