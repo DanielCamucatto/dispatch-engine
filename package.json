@@ -19,7 +19,9 @@
     "infra:down": "docker compose -f infra/docker-compose.yml down -v",
     "db:migrate": "pnpm --filter @dispatch/db migrate",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "images": "for t in api relay worker fake-provider migrate; do docker build --target $t -t dispatch-engine/$t:dev . || exit 1; done",
+    "e2e:k8s": "deploy/e2e/run.sh"
   },
   "devDependencies": {
     "@dispatch/api": "workspace:*",
