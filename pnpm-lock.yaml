@@ -17,12 +17,18 @@ importers:
       '@dispatch/domain':
         specifier: workspace:*
         version: link:packages/domain
+      '@dispatch/fake-provider':
+        specifier: workspace:*
+        version: link:apps/fake-provider
       '@dispatch/messaging':
         specifier: workspace:*
         version: link:packages/messaging
       '@dispatch/relay':
         specifier: workspace:*
         version: link:apps/relay
+      '@dispatch/worker':
+        specifier: workspace:*
+        version: link:apps/worker
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0)
@@ -44,6 +50,9 @@ importers:
       eslint:
         specifier: ^10.16.0
         version: 10.16.0
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
       kysely:
         specifier: ^0.29.9
         version: 0.29.9
@@ -115,6 +124,30 @@ importers:
         version: 4.6.7
 
   apps/relay:
+    dependencies:
+      '@dispatch/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@dispatch/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@dispatch/messaging':
+        specifier: workspace:*
+        version: link:../../packages/messaging
+      amqplib:
+        specifier: ^2.4.3
+        version: 2.4.3
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
+      pino:
+        specifier: ^9.14.0
+        version: 9.14.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
+  apps/worker:
     dependencies:
       '@dispatch/db':
         specifier: workspace:*

@@ -29,13 +29,13 @@ client ──HTTP──▶ api ──one transaction──▶ Postgres (campaign
                                    updates message status in Postgres
 ```
 
-| Component            | Responsibility                                                                       | State it owns                    |
-| -------------------- | ------------------------------------------------------------------------------------ | -------------------------------- |
-| `apps/api`           | Validates campaigns, enforces idempotency keys, fans out messages, serves status     | none in memory                   |
-| `apps/relay`         | Moves outbox rows to RabbitMQ, in batches, with publisher confirms                   | `outbox.published_at`            |
-| `apps/worker`        | Consumes a channel queue, claims the message, calls the provider, records the result | `messages.status` after `queued` |
-| `apps/fake-provider` | Stands in for real providers: latency, error rate and idempotent sends               | in-memory send log               |
-| `packages/domain`    | Types, message states and queue contracts shared by all apps                         | none                             |
+| Component            | Responsibility                                                                            | State it owns                    |
+| -------------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
+| `apps/api`           | Validates campaigns, enforces idempotency keys, fans out messages, serves status          | none in memory                   |
+| `apps/relay`         | Moves outbox rows to RabbitMQ in confirmed batches; requeues messages with expired leases | `outbox.published_at`            |
+| `apps/worker`        | Consumes a channel queue, claims the message, calls the provider, records the result      | `messages.status` after `queued` |
+| `apps/fake-provider` | Stands in for real providers: latency, error rate and idempotent sends                    | in-memory send log               |
+| `packages/domain`    | Types, message states and queue contracts shared by all apps                              | none                             |
 
 ## Message lifecycle
 
@@ -62,8 +62,9 @@ client ──HTTP──▶ api ──one transaction──▶ Postgres (campaign
 Rules:
 
 - A message is created as `queued`, together with its outbox row. "Queued" means "durably scheduled", even if the relay has not published it yet.
-- A worker moves `queued → sending` with a conditional `UPDATE … WHERE status = 'queued' OR (status = 'sending' AND lease_expires_at < now())`. Only one worker can win the claim.
-- The lease (default 60 s) covers a worker that dies mid-send: after it expires, a redelivered copy can claim the message again.
+- A worker moves `queued → sending` with a conditional `UPDATE … SET attempts = attempts + 1 … WHERE status = 'queued'`. Only one worker can win the claim; a worker that loses it acknowledges the delivery and drops it.
+- The claim sets a lease (default 60 s, always longer than the provider timeout). If the worker dies mid-send, the **lease sweeper** (running in the relay process) moves expired `sending` messages back to `queued` and writes a new outbox row in the same statement, so the relay publishes them again. There is one recovery path, and it also covers a queue message lost by the broker.
+- **Fencing.** The worker records the result with `WHERE status = 'sending' AND attempts = <attempt it claimed>`. A worker that was slow enough to lose its lease cannot overwrite the result of the newer attempt.
 - `sent`, `delivered` and `failed` are terminal for the worker. A redelivery of a terminal message is acknowledged and dropped.
 
 ## Contracts
@@ -110,7 +111,7 @@ The body carries only ids. The worker reads the payload from Postgres, so the qu
 | client → api      | network retry of `POST /campaigns`                               | `Idempotency-Key` row inserted in the same transaction as the campaign |
 | api → relay       | —                                                                | the outbox row is written in the same transaction as the message       |
 | relay → RabbitMQ  | relay dies after publishing, before marking the row              | at-least-once; consumers are idempotent                                |
-| RabbitMQ → worker | redelivery after a crash or a missing ack                        | conditional claim + terminal states                                    |
+| RabbitMQ → worker | redelivery after a crash or a missing ack                        | conditional claim + terminal states + fencing by attempt               |
 | worker → provider | worker dies after the provider accepted, before recording `sent` | the provider call carries `Idempotency-Key = messageId`                |
 
 ## Failure handling (phase 1 scope)

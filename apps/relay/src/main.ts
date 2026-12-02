@@ -3,6 +3,7 @@ import { pino } from 'pino';
 import { createDb } from '@dispatch/db';
 import { assertTopology } from '@dispatch/messaging';
 import { loadConfig } from './config.js';
+import { DEFAULT_SWEEPER_OPTIONS, LeaseSweeper } from './lease-sweeper.js';
 import { DEFAULT_RELAY_OPTIONS, OutboxRelay } from './outbox-relay.js';
 
 const config = loadConfig();
@@ -30,14 +31,16 @@ const relay = new OutboxRelay(db, channel, logger, {
   batchSize: config.RELAY_BATCH_SIZE,
   idleDelayMs: config.RELAY_IDLE_DELAY_MS,
 });
+const sweeper = new LeaseSweeper(db, logger, DEFAULT_SWEEPER_OPTIONS);
 relay.start();
-logger.info('relay started');
+sweeper.start();
+logger.info('relay and lease sweeper started');
 
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   logger.info({ signal }, 'shutting down');
-  await relay.stop();
+  await Promise.all([relay.stop(), sweeper.stop()]);
   await channel.close();
   await connection.close();
   await db.destroy();

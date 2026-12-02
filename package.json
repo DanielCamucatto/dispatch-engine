@@ -9,7 +9,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsc -b packages/domain packages/db packages/messaging apps/api apps/fake-provider apps/relay",
+    "build": "tsc -b packages/domain packages/db packages/messaging apps/api apps/fake-provider apps/relay apps/worker",
     "typecheck": "pnpm build && tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
@@ -25,8 +25,10 @@
     "@dispatch/api": "workspace:*",
     "@dispatch/db": "workspace:*",
     "@dispatch/domain": "workspace:*",
+    "@dispatch/fake-provider": "workspace:*",
     "@dispatch/messaging": "workspace:*",
     "@dispatch/relay": "workspace:*",
+    "@dispatch/worker": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@nestjs/platform-fastify": "^12.6.3",
     "@testcontainers/postgresql": "^12.2.2",
@@ -34,6 +36,7 @@
     "@types/node": "^22.20.7",
     "amqplib": "^2.4.3",
     "eslint": "^10.16.0",
+    "fastify": "^5.12.8",
     "kysely": "^0.29.9",
     "pino": "^9.14.0",
     "prettier": "^3.10.1",
