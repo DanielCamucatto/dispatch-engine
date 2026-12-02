@@ -9,7 +9,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsc -b packages/domain packages/db apps/api",
+    "build": "tsc -b packages/domain packages/db apps/api apps/fake-provider",
     "typecheck": "pnpm build && tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
