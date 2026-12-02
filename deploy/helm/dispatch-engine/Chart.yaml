@@ -1,0 +1,10 @@
+apiVersion: v2
+name: dispatch-engine
+description: Campaign dispatch with a transactional outbox, RabbitMQ and idempotent workers. Postgres and RabbitMQ are external (see ADR 0006).
+type: application
+version: 0.1.0
+appVersion: '0.1.0'
+kubeVersion: '>=1.30.0-0'
+home: https://github.com/DanielCamucatto/dispatch-engine
+sources:
+  - https://github.com/DanielCamucatto/dispatch-engine

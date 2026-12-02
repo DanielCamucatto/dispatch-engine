@@ -1,0 +1,77 @@
+# Images: <repository>/<component>:<tag>. Deployments should pin `tag` to a git SHA.
+image:
+  repository: ghcr.io/danielcamucatto/dispatch-engine
+  tag: '' # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+
+# Secret with DATABASE_URL and RABBITMQ_URL. The chart never renders credentials (ADR 0006).
+existingSecret: dispatch-engine-connections
+
+# Shared, non-secret settings (become a ConfigMap).
+config:
+  logLevel: info
+  relayBatchSize: 500
+  workerPrefetch: 50
+  workerLeaseMs: 60000
+  providerTimeoutMs: 10000
+  # Where workers send messages. Empty = the bundled fake provider's Service.
+  providerUrl: ''
+
+api:
+  replicas: 2
+  port: 4400
+  # Delay before SIGTERM, so the pod leaves the Service before it stops accepting requests.
+  preStopSeconds: 5
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+relay:
+  # Several relays are safe: they claim outbox rows with FOR UPDATE SKIP LOCKED.
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 192Mi }
+
+worker:
+  replicas: 1 # used when autoscaling is off
+  # Longer than providerTimeoutMs, so in-flight sends finish on SIGTERM.
+  terminationGracePeriodSeconds: 45
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  # KEDA ScaledObject on queue depth (ADR 0007). Requires KEDA in the cluster.
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 10
+    # Ready messages per worker before another is added.
+    messagesPerReplica: 500
+
+fakeProvider:
+  # Stand-in for real providers. Turn off when providerUrl points at a real one.
+  enabled: true
+  port: 4410
+  # Simulated provider latency, to make backlogs (and autoscaling) visible in tests.
+  latencyMs: 20
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+migrations:
+  # Run as a pre-install/pre-upgrade hook, so new code never meets an old schema.
+  enabled: true
+
+networkPolicy:
+  enabled: true
+  # Ports the processes may reach outside the release: Postgres and RabbitMQ.
+  postgresPort: 5432
+  rabbitmqPort: 5672
+  # Extra egress for the worker when providerUrl is external, e.g. [{ port: 443 }].
+  providerEgress: []
+
+podDisruptionBudget:
+  enabled: true
+
+service:
+  type: ClusterIP

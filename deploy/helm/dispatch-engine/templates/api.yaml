@@ -1,0 +1,76 @@
+{{- $c := dict "root" $ "component" "api" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "de.fullname" . }}-api
+  labels: {{- include "de.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels: {{- include "de.selector" $c | nindent 6 }}
+  strategy:
+    # Never below the desired count during a rollout.
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: {{- include "de.selector" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      {{- include "de.podSecurity" . | nindent 6 }}
+      {{- include "de.spread" $c | nindent 6 }}
+      terminationGracePeriodSeconds: {{ add .Values.api.preStopSeconds 20 }}
+      containers:
+        - name: api
+          image: {{ include "de.image" $c }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "de.env" . | nindent 10 }}
+          ports:
+            - { name: http, containerPort: {{ .Values.api.port }} }
+          # Ready only with a working database connection; alive as long as it answers TCP,
+          # so a database outage takes pods out of the Service without restart storms.
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          # Keep serving for a few seconds after SIGTERM is scheduled: endpoints and kube-proxy
+          # take a moment to drop the pod, and requests still arrive meanwhile. Native sleep
+          # action, since the distroless image has no shell or sleep binary.
+          lifecycle:
+            preStop:
+              sleep: { seconds: {{ .Values.api.preStopSeconds }} }
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- include "de.containerSecurity" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "de.fullname" . }}-api
+  labels: {{- include "de.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  type: {{ .Values.service.type }}
+  selector: {{- include "de.selector" $c | nindent 4 }}
+  ports:
+    - { name: http, port: {{ .Values.api.port }}, targetPort: http }
+{{- if .Values.podDisruptionBudget.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "de.fullname" . }}-api
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "de.selector" $c | nindent 6 }}
+{{- end }}

@@ -1,0 +1,88 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy -}}
+# Default deny for this release's pods only (Postgres and RabbitMQ may share the namespace).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "de.fullname" . }}-default-deny
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress, Egress]
+  egress:
+    # DNS
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "de.fullname" . }}-api
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "de.selector" (dict "root" $ "component" "api") | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: {{ .Values.api.port }} }]
+  egress:
+    - ports: [{ port: {{ $np.postgresPort }} }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "de.fullname" . }}-backend
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  # Relay, worker and the migration Job: no ingress; Postgres and RabbitMQ out.
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/instance, operator: In, values: [{{ .Release.Name }}] }
+      - { key: app.kubernetes.io/component, operator: In, values: [relay, worker, migrate] }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - ports:
+        - { port: {{ $np.postgresPort }} }
+        - { port: {{ $np.rabbitmqPort }} }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "de.fullname" . }}-worker-provider
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "de.selector" (dict "root" $ "component" "worker") | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    {{- if .Values.fakeProvider.enabled }}
+    - to:
+        - podSelector:
+            matchLabels: {{- include "de.selector" (dict "root" $ "component" "fake-provider") | nindent 14 }}
+      ports: [{ port: {{ .Values.fakeProvider.port }} }]
+    {{- end }}
+    {{- range $np.providerEgress }}
+    - ports: [{ port: {{ .port }} }]
+    {{- end }}
+{{- if .Values.fakeProvider.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "de.fullname" . }}-fake-provider
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "de.selector" (dict "root" $ "component" "fake-provider") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    # Workers send; the admin routes are reachable for the end-to-end test via port-forward.
+    - from:
+        - podSelector:
+            matchLabels: {{- include "de.selector" (dict "root" $ "component" "worker") | nindent 14 }}
+      ports: [{ port: {{ .Values.fakeProvider.port }} }]
+{{- end }}
+{{- end }}

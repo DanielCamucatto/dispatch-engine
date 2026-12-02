@@ -1,0 +1,28 @@
+{{- $c := dict "root" $ "component" "relay" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "de.fullname" . }}-relay
+  labels: {{- include "de.labels" . | nindent 4 }}
+    app.kubernetes.io/component: relay
+spec:
+  replicas: {{ .Values.relay.replicas }}
+  selector:
+    matchLabels: {{- include "de.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "de.selector" $c | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      {{- include "de.podSecurity" . | nindent 6 }}
+      {{- include "de.spread" $c | nindent 6 }}
+      containers:
+        # No probes on purpose: the relay serves no HTTP and exits when it loses Postgres or
+        # RabbitMQ, so Kubernetes restarts it. A probe would only check that Node is running.
+        - name: relay
+          image: {{ include "de.image" $c }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "de.env" . | nindent 10 }}
+          resources: {{- toYaml .Values.relay.resources | nindent 12 }}
+          {{- include "de.containerSecurity" . | nindent 10 }}

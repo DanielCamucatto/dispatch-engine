@@ -1,0 +1,7 @@
+dispatch-engine {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}".
+
+API:  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "de.fullname" . }}-api {{ .Values.api.port }}
+      curl localhost:{{ .Values.api.port }}/health
+{{- if .Values.worker.autoscaling.enabled }}
+Workers scale between {{ .Values.worker.autoscaling.minReplicas }} and {{ .Values.worker.autoscaling.maxReplicas }} on queue depth (KEDA).
+{{- end }}

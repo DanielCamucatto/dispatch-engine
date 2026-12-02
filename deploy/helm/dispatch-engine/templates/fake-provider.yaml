@@ -1,0 +1,48 @@
+{{- if .Values.fakeProvider.enabled }}
+{{- $c := dict "root" $ "component" "fake-provider" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "de.fullname" . }}-fake-provider
+  labels: {{- include "de.labels" . | nindent 4 }}
+    app.kubernetes.io/component: fake-provider
+spec:
+  # One replica: it keeps its send log in memory, which the end-to-end test reads.
+  replicas: 1
+  selector:
+    matchLabels: {{- include "de.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "de.selector" $c | nindent 8 }}
+    spec:
+      {{- include "de.podSecurity" . | nindent 6 }}
+      containers:
+        - name: fake-provider
+          image: {{ include "de.image" $c }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: FAKE_PROVIDER_PORT
+              value: {{ .Values.fakeProvider.port | quote }}
+            - name: FAKE_PROVIDER_LATENCY_MS
+              value: {{ .Values.fakeProvider.latencyMs | quote }}
+          ports:
+            - { name: http, containerPort: {{ .Values.fakeProvider.port }} }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          resources: {{- toYaml .Values.fakeProvider.resources | nindent 12 }}
+          {{- include "de.containerSecurity" . | nindent 10 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "de.fullname" . }}-fake-provider
+  labels: {{- include "de.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "de.selector" $c | nindent 4 }}
+  ports:
+    - { name: http, port: {{ .Values.fakeProvider.port }}, targetPort: http }
+{{- end }}

@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - rabbitmq.yaml
+secretGenerator:
+  # The Secret the chart reads (values: existingSecret). Development credentials only.
+  # Full service names: KEDA connects to RabbitMQ from its own namespace.
+  # Assumes the namespace is "dispatch".
+  - name: dispatch-engine-connections
+    literals:
+      - DATABASE_URL=postgres://dispatch:dispatch@postgres.dispatch.svc.cluster.local:5432/dispatch
+      - RABBITMQ_URL=amqp://dispatch:dispatch@rabbitmq.dispatch.svc.cluster.local:5672
+generatorOptions:
+  disableNameSuffixHash: true
