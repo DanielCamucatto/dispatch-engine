@@ -1,0 +1,110 @@
+name: Images and Kubernetes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io/danielcamucatto/dispatch-engine
+
+jobs:
+  chart:
+    name: Helm chart (lint and schema)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+      - name: Install kubeconform
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz -C /usr/local/bin kubeconform
+      - run: helm lint deploy/helm/dispatch-engine --strict
+      - name: Validate rendered manifests against the Kubernetes 1.37 schemas
+        run: |
+          chart=deploy/helm/dispatch-engine
+          for args in "" "--set worker.autoscaling.enabled=true" \
+                      "--set fakeProvider.enabled=false --set config.providerUrl=https://sms.example.com --set networkPolicy.providerEgress[0].port=443"; do
+            echo "› helm template $args"
+            helm template ci $chart $args | kubeconform -strict -summary -kubernetes-version 1.37.3 \
+              -schema-location default \
+              -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+          done
+
+  images:
+    name: Image ${{ matrix.target }} (build, scan, push on main)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [api, relay, worker, fake-provider, migrate]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          load: true
+          tags: ${{ env.REGISTRY }}/${{ matrix.target }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+      - name: Scan for fixable high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ matrix.target }}:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: docker/login-action@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push with provenance and SBOM
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: true
+          provenance: mode=max
+          sbom: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.target }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ matrix.target }}:latest
+          cache-from: type=gha,scope=${{ matrix.target }}
+
+  e2e:
+    name: End to end on kind (autoscaling, rollout, network policies)
+    runs-on: ubuntu-latest
+    needs: chart
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+          version: v0.33.0
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: deploy/e2e/run.sh
