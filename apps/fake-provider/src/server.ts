@@ -85,6 +85,9 @@ export function createFakeProvider(options: FakeProviderOptions = {}): FastifyIn
     return state.behavior;
   });
 
+  // Liveness and readiness for Kubernetes: the fake provider has no dependencies.
+  app.get('/health', async () => ({ status: 'ok' }));
+
   app.get('/admin/stats', async () =>
     Object.fromEntries([...states].map(([name, s]) => [name, { ...s.stats, uniqueSent: s.sent.size }])),
   );

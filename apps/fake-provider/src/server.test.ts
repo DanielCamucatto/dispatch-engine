@@ -18,6 +18,11 @@ const send = (key: string, provider = 'sms-alpha') =>
 const stats = async () => (await app.inject({ method: 'GET', url: '/admin/stats' })).json()['sms-alpha'];
 
 describe('fake provider', () => {
+  it('answers the health check', async () => {
+    const res = await app.inject({ method: 'GET', url: '/health' });
+    expect(res.json()).toEqual({ status: 'ok' });
+  });
+
   it('sends once per idempotency key and returns the same id on repeats', async () => {
     const first = await send('m-1');
     const second = await send('m-1');
