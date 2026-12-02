@@ -1,0 +1,24 @@
+{
+  "name": "@dispatch/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "migrate": "tsx --conditions=development src/cli.ts"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "@dispatch/domain": "workspace:*",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1"
+  }
+}

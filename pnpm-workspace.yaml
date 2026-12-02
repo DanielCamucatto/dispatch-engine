@@ -1,3 +1,11 @@
 packages:
   - apps/*
   - packages/*
+
+# Only packages listed with `true` may run install scripts (pnpm blocks the rest).
+allowBuilds:
+  esbuild: true
+  # Optional native speedups and a version notice pulled in by testcontainers; not needed.
+  cpu-features: false
+  ssh2: false
+  protobufjs: false

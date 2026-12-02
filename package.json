@@ -9,20 +9,27 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "tsc -b packages/domain",
-    "typecheck": "pnpm build",
+    "build": "tsc -b packages/domain packages/db",
+    "typecheck": "pnpm build && tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait",
     "infra:down": "docker compose -f infra/docker-compose.yml down -v",
-    "db:migrate": "pnpm --filter @dispatch/api db:migrate"
+    "db:migrate": "pnpm --filter @dispatch/db migrate"
   },
   "devDependencies": {
+    "@dispatch/db": "workspace:*",
+    "@dispatch/domain": "workspace:*",
     "@eslint/js": "^10.0.1",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/rabbitmq": "^12.2.2",
     "@types/node": "^22.20.7",
     "eslint": "^10.16.0",
+    "kysely": "^0.29.9",
+    "testcontainers": "^12.2.2",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
