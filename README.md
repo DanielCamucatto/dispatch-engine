@@ -109,6 +109,10 @@ deploy/e2e          kind cluster, test values and the end-to-end script
 Dockerfile          one target per process
 ```
 
+## Author
+
+Built by [Daniel Camuçatto](https://danielcamucatto.dev.br/?utm_source=github&utm_medium=readme&utm_campaign=dispatch-engine), who writes about software engineering and security with AI agents at [danielcamucatto.dev.br/artigos](https://danielcamucatto.dev.br/artigos/?utm_source=github&utm_medium=readme&utm_campaign=dispatch-engine) (pt-BR).
+
 ## License
 
 MIT
